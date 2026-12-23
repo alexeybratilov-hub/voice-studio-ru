@@ -126,12 +126,21 @@ function walk(dir) {
   }
   return out;
 }
-function download(url, expectedSize, tag) {
+async function cacheComplete(p, expectedSize, expectedSha) {
+  return fs.existsSync(p) && fs.statSync(p).isFile() && fs.statSync(p).size === expectedSize && (await sha256File(p)) === expectedSha;
+}
+async function download(url, expectedSize, expectedSha, tag) {
   fs.mkdirSync(CACHE, { recursive: true });
   const part = path.join(CACHE, tag + '.part');
   const final = path.join(CACHE, tag + '.bin');
-  if (fs.existsSync(part) && fs.statSync(part).size > expectedSize) fs.rmSync(part, { force: true });
-  if (fs.existsSync(part) && fs.statSync(part).size === expectedSize) fs.renameSync(part, final);
+  if (fs.existsSync(final) && !(await cacheComplete(final, expectedSize, expectedSha))) {
+    console.log('[i] Повреждённый кэш ' + tag + ' — удаляю и качаю заново.');
+    fs.rmSync(final, { force: true });
+  }
+  if (!fs.existsSync(final) && fs.existsSync(part)) {
+    if (await cacheComplete(part, expectedSize, expectedSha)) fs.renameSync(part, final);
+    else if (fs.statSync(part).size >= expectedSize) fs.rmSync(part, { force: true });
+  }
   if (!fs.existsSync(final)) {
     const resume = fs.existsSync(part) && fs.statSync(part).size > 0 && fs.statSync(part).size < expectedSize;
     const base = ['-L', '--fail', '--retry', '8', '--retry-all-errors', '--retry-delay', '4', '--connect-timeout', '30', '-sS', '--no-progress-meter'];
@@ -140,27 +149,29 @@ function download(url, expectedSize, tag) {
     args.push('-o', part, url);
     console.log('[download] ' + tag + ' ...');
     let r = spawnSync('curl.exe', args, { stdio: 'inherit' });
-    if (r.status !== 0 && fs.existsSync(part) && fs.statSync(part).size === expectedSize) {
-      fs.renameSync(part, final);
-    } else if (r.status !== 0) {
-      // Some CDNs reject Range: retry once from scratch without -C -.
+    if (r.status !== 0 && !(await cacheComplete(part, expectedSize, expectedSha))) {
+      // Some CDNs reject Range or the connection dropped: retry once from scratch without -C -.
       fs.rmSync(part, { force: true });
       r = spawnSync('curl.exe', [...base, '-o', part, url], { stdio: 'inherit' });
-      if (r.status !== 0) throw new Error('curl failed for ' + url);
-      if (fs.existsSync(part)) fs.renameSync(part, final);
-    } else if (fs.existsSync(part)) fs.renameSync(part, final);
+    }
+    if (!fs.existsSync(part)) throw new Error('curl failed for ' + url + ' (exit ' + r.status + ', файл не создан)');
+    const gotSize = fs.statSync(part).size;
+    const gotSha = gotSize === expectedSize ? await sha256File(part) : '';
+    if (gotSize !== expectedSize || gotSha !== expectedSha) {
+      fs.rmSync(part, { force: true });
+      throw new Error('download verification failed for ' + url + ': size ' + gotSize + ' (expected ' + expectedSize + '), sha256 ' + (gotSha || 'not checked') + ' (expected ' + expectedSha + ')');
+    }
+    fs.renameSync(part, final);
   }
-  const size = fs.statSync(final).size;
-  if (size !== expectedSize) throw new Error('size mismatch ' + tag + ': ' + size + ' != ' + expectedSize);
   return final;
 }
 async function installFile(f, tag) {
   const isArchive = !!f.mode;
   if (!isArchive && !f.program && fileOk(f)) { console.log('[skip] ' + f.dest); return; }
   if ((isArchive || f.program) && recordOk(f)) { console.log('[skip] ' + f.dest); return; }
-  const archive = download(f.url, f.size, tag);
+  const archive = await download(f.url, f.size, f.sha, tag);
   const hash = await sha256File(archive);
-  if (hash !== f.sha) throw new Error('sha256 mismatch for ' + f.url + ': ' + hash + ' != ' + f.sha);
+  if (hash !== f.sha) { fs.rmSync(archive, { force: true }); throw new Error('sha256 mismatch for ' + f.url + ': ' + hash + ' != ' + f.sha); }
   const dest = destPath(f.dest);
   fs.mkdirSync(path.dirname(dest), { recursive: true });
   if (!isArchive) {

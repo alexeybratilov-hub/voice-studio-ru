@@ -26,7 +26,7 @@ node build/preload.mjs         # 34 закреплённых модели/арх
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File build\run-offline-tests.ps1 -WithPins
 ```
 
-Ожидаемый итог тестов — `PASS=12, FAIL=0, SKIP=0` (около минуты). После этого переходите к разделу «Быстрый старт на целевом ПК».
+Ожидаемый итог — **`FAIL=0` и код возврата 0** (около 1–2 минут). На сборочном ПК без `nvidia-smi.exe` будет `PASS=12, FAIL=0, SKIP=0`; на целевом ПК с установленным драйвером NVIDIA последний сценарий «без NVIDIA» пропускается, поэтому нормальный итог там — `PASS=11, FAIL=0, SKIP=1`. После этого переходите к разделу «Быстрый старт на целевом ПК».
 
 - `manifest/files.json` и `SHA256SUMS.txt` уже лежат в репозитории; при желании после `preload.mjs` пересоберите манифест `node build/build-manifest.mjs` (обновится только `generatedAt`, хэши файлов те же).
 - Кэш загрузок по умолчанию — `<репозиторий>/.cache/preload` (игнорируется git). Можно задать `VOICE_PRELOAD_CACHE=<папка>` для обоих скриптов.
@@ -145,8 +145,8 @@ voice-studio-ru/
 ## Что уже проверено, а что нет
 
 Проверено на сборочном ноутбуке (без NVIDIA):
-- чистая копия из git-индекса (27 файлов, без `app/`): `node build/bootstrap-app.mjs` → `node build/preload.mjs` (из кэша) → `build/run-offline-tests.ps1 -WithPins` — **PASS=12, FAIL=0, SKIP=0, 102,2 с**; собрано 11,09 ГБ / 182 файла, совпавшие с манифестом; bootstrap с неверным SHA-256 → FAIL до распаковки в `app/`;
-- единый офлайн-прогон в исходной сборке `build/run-offline-tests.ps1 -WithPins`: **PASS=12, FAIL=0, SKIP=0, 69,5 с**;
+- чистая копия из git-индекса (27 файлов, без `app/`): `node build/bootstrap-app.mjs` → `node build/preload.mjs` (из кэша) → `build/run-offline-tests.ps1 -WithPins` — **PASS=12, FAIL=0, SKIP=0, 62,1 с** (повторный прогон после ревью; первичная сборка с нуля кэша дольше); собрано 11,09 ГБ / 182 файла, совпавшие с манифестом; bootstrap с неверным SHA-256 → FAIL до распаковки в `app/`;
+- единый офлайн-прогон в исходной сборке `build/run-offline-tests.ps1 -WithPins`: **PASS=12, FAIL=0, SKIP=0, 61,1 с**;
 - SHA-256 всех 34 загруженных моделей/архивов/движков и записи установки Speech Studio — 0 ошибок (BAD 0);
 - `verify-bundle.mjs`: все 182 файла (11,09 ГБ) по SHA-256 — 0 ошибок; `SHA256SUMS.txt` совпадает с манифестом; `check-stack.ps1 -VerifyHashes` на mock-сервере — 182/182, около 32 с;
 - синтаксис PowerShell-скриптов — 0 ошибок, UTF-8 BOM; `.bat` — ASCII/CRLF;
