@@ -1,0 +1,10 @@
+# Local application, models, caches and run artifacts
+/app/
+/.cache/
+/logs/
+/output/
+*.tmp
+*.part
+build/.test-tmp/
+.DS_Store
+Thumbs.db

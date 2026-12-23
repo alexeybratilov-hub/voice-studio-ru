@@ -1,0 +1,7 @@
+FFmpeg — отдельная программа (ffmpeg.exe и ffprobe.exe), не слинкована с Speech Studio.
+Использована статическая сборка BtbN/FFmpeg-Builds: ffmpeg-N-127021-ge0c94b2d1c-win64-gpl.zip (GPL).
+Исходный релиз: https://github.com/BtbN/FFmpeg-Builds/releases/tag/autobuild-2026-09-30-13-08
+Исходники FFmpeg: https://ffmpeg.org/download.html
+Условия GPL: https://www.gnu.org/licenses/gpl-3.0.html
+
+При распространении сборки за пределы личного использования обеспечьте соблюдение GPL для этих двух исполняемых файлов.
